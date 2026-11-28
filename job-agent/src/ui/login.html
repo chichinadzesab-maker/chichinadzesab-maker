@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" class="auto-theme">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Snidget</title>
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<script>try { var t = localStorage.getItem('scoutly.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="stylesheet" href="/app/ui/tokens.css?v=20261128a"><link rel="stylesheet" href="/app/ui/app.css?v=20261128a">
+<style>
+  .auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .auth .art{position:relative;overflow:hidden;background:radial-gradient(70% 60% at 45% 40%,var(--c1-soft),transparent 75%),var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;padding:48px clamp(24px,5vw,72px);gap:28px}
+  .auth .art h1{font-size:clamp(2.6rem,4.6vw,4.4rem);font-weight:800;font-stretch:78%;max-width:620px;letter-spacing:-.025em;line-height:.92;margin:0}
+  .auth .art [data-flight]{height:clamp(180px,30vh,300px);max-width:620px;margin:0 -8px;border-radius:var(--r3)}
+  .auth .art ul{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px;color:var(--mut);font-size:.92rem}
+  .auth .art li{display:flex;gap:12px;align-items:center}
+  .auth .art li:before{content:"";width:9px;height:5px;margin:0 3px 3px;border-left:1.5px solid var(--c3);border-bottom:1.5px solid var(--c3);transform:rotate(-45deg);flex:none}
+  .auth .form{display:flex;align-items:center;justify-content:center;padding:32px 20px}
+  .auth .box{width:100%;max-width:380px}
+  .auth .logo{padding:0 0 36px}
+  .auth h2{font-size:1.5rem;font-weight:650;letter-spacing:-.03em}
+  .auth .or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:.8rem;margin:18px 0}
+  .auth .or:before,.auth .or:after{content:"";flex:1;height:1px;background:var(--line)}
+  .auth .full{width:100%;height:42px}
+  .auth .sent{text-align:center}
+  .auth .sent .ic{width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:var(--c1-soft);display:grid;place-items:center;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c1) 35%,transparent)}
+  .auth .sent .ic svg{stroke:var(--c1)}
+  .auth .small{font-size:.78rem;color:var(--faint);margin-top:24px;line-height:1.5}
+  .auth .small a{color:var(--mut)}
+  @media (max-width:860px){.auth .art [data-flight]{height:150px}.auth{grid-template-columns:1fr}.auth .art{border-right:0;border-bottom:1px solid var(--line);padding:24px 20px 20px;gap:12px}.auth .art ul{display:none}.auth .art h1{font-size:1.5rem}.auth .form{align-items:flex-start;padding-top:28px}.auth .logo{padding-bottom:22px}}
+</style>
+<script src="/app/ui/a.js" defer></script></head>
+<body>
+<div class="auth">
+  <div class="art">
+    <div>
+      <div class="kicker">Live · your AI job scout</div>
+      <h1>About 2,700 job sites.<br><span class="mark">One short list.</span></h1>
+      <ul>
+        <li>Every job comes with the reason it fits</li>
+        <li>Nothing is ever sent without your OK</li>
+        <li>Free plan, clear prices, cancel in two clicks</li>
+      </ul>
+    </div>
+    <div data-flight="demo"></div>
+  </div>
+  <div class="form">
+    <div class="box" id="box">
+      <a class="logo" href="/"><img class="wm-img wm-dark" src="/app/ui/assets/wordmark.svg?v=1" alt="Snidget" width="108" height="44"><img class="wm-img wm-light" src="/app/ui/assets/wordmark-light.svg?v=1" alt="" width="108" height="44"></a>
+      <div id="step-email">
+        <h2>Sign in or create your account</h2>
+        <p class="mut" style="margin-top:0">No password to remember. I'll email you a sign-in link.</p>
+        <button class="btn ghost full" id="google" hidden type="button">Continue with Google</button>
+        <div class="or" id="or" hidden>or</div>
+        <form id="f">
+          <label for="email">Email</label>
+          <input type="email" id="email" required autocomplete="email" placeholder="you@example.com">
+          <button class="btn full" style="margin-top:14px" id="go">Email me a sign-in link</button>
+        </form>
+        <p class="note" id="err" role="alert" style="color:var(--bad)"></p>
+        <p class="small">By continuing you confirm you are 18 or older and agree to the <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy policy</a>. An AI service reads your CV to match jobs.</p>
+      </div>
+      <div id="step-sent" class="sent" hidden>
+        <div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+        <h2>Check your inbox</h2>
+        <p class="mut">I sent a sign-in link to <b id="sent-to"></b>. Open it on this device. It can take a minute. Not there? Check your spam folder.</p>
+        <p id="preview" hidden class="callout">Preview mode: no email is sent. <a id="preview-link" href="#">Open the sign-in link</a></p>
+        <button class="link" id="again" type="button">Use another email</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<script src="/app/ui/flight.js?v=20261128a"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const next = new URLSearchParams(location.search).get('next');
+const dest = next && /^\/app(\/|$|#|\?)/.test(next) ? next : '/app';
+let CFG = { mode: 'preview' }, SB = null;
+const err = (m) => ($('#err').textContent = m || '');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Supabase answers in technical English; show something friendly instead.
+function friendly(m) {
+  const s = String(m || '');
+  if (/rate limit|only request this after/i.test(s)) return 'I just sent you a link. Please wait a minute before asking for another one, and check your spam folder.';
+  if (/invalid.*email|email.*invalid/i.test(s)) return "That email doesn't look right. Check for typos.";
+  if (/signups? not allowed|not authorized/i.test(s)) return "This email can't sign in yet. Please try another address.";
+  if (/fetch|network|load failed/i.test(s)) return "I can't reach the server. Check your connection and try again.";
+  return s.length > 140 || /[{}<>]|HTTP d/.test(s) ? 'Something went wrong. Please try again in a moment.' : s;
+}
+async function j(path, body) {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.');
+  return d;
+}
+async function useSupabase() {
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'; s.onload = res; s.onerror = () => rej(new Error("Sign-in couldn't load. Check your connection and reload.")); document.head.appendChild(s); });
+  SB = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  // Coming back from the email link or Google: exchange the session for our cookie.
+  const { data } = await SB.auth.getSession();
+  if (data?.session?.access_token) {
+    $('#go').disabled = true; $('#go').textContent = 'Signing you in…';
+    try { await j('/api/auth/session', { accessToken: data.session.access_token }); location.replace(dest); return; }
+    catch (e) { await SB.auth.signOut().catch(() => {}); throw new Error("That sign-in didn't finish. Please ask for a new link."); }
+    finally { $('#go').disabled = false; $('#go').textContent = 'Email me a sign-in link'; }
+  }
+}
+(async () => {
+  // The free server naps when nobody uses it and needs up to a minute to wake up: wait calmly instead of failing.
+  for (let i = 0, t0 = Date.now(); ; i++) {
+    try { CFG = await j('/api/auth/config'); break; } catch {
+      if (Date.now() - t0 > 4000) err('Waking up Snidget… this can take up to a minute. No need to reload.');
+      if (Date.now() - t0 > 90000) { err("I can't reach the server right now. Please reload the page in a minute."); $('#go').disabled = true; return; }
+      await wait(Math.min(8000, 1500 * (i + 1)));
+    }
+  }
+  err('');
+  if (CFG.googleLogin) { $('#google').hidden = false; $('#or').hidden = false; }
+  if (CFG.mode === 'supabase') { try { await useSupabase(); } catch (e) { err(e.message); } }
+  if (new URLSearchParams(location.search).get('google') === 'error') err("Google sign-in didn't finish. Try again, or use your email instead.");
+  if (new URLSearchParams(location.search).has('used')) err("That sign-in link was already used. Enter your email and I'll send a fresh one.");
+})();
+$('#google').onclick = async () => {
+  // Our own Google sign-in (Google shows snidget.online); the Supabase flow stays as a fallback.
+  if (CFG.googleServer) { location.href = '/api/auth/google/start' + (next ? '?next=' + encodeURIComponent(next) : ''); return; }
+  if (!SB) return err('Google sign-in is not available right now. Use your email instead.');
+  await SB.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/login' + location.search } });
+};
+$('#f').onsubmit = async (e) => {
+  e.preventDefault(); err('');
+  const email = $('#email').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err("That email doesn't look right. Check for typos.");
+  $('#go').disabled = true; $('#go').textContent = 'Sending…';
+  try {
+    if (CFG.mode === 'supabase' && SB && CFG.magicLink !== 'server') {
+      const { error } = await SB.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + '/login' + location.search } });
+      if (error) throw new Error(friendly(error.message));
+    } else {
+      const r = await j('/api/auth/magic-link', { email, next: new URLSearchParams(location.search).get('next') });
+      if (r.previewLink) { $('#preview').hidden = false; $('#preview-link').href = r.previewLink; }
+    }
+    $('#sent-to').textContent = email; $('#step-email').hidden = true; $('#step-sent').hidden = false;
+  } catch (e2) { err(friendly(e2.message)); }
+  finally { $('#go').disabled = false; $('#go').textContent = 'Email me a sign-in link'; }
+};
+$('#again').onclick = () => { $('#step-sent').hidden = true; $('#step-email').hidden = false; };
+</script>
+</body>
+</html>

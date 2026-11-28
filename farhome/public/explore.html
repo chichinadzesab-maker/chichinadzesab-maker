@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FARHOME · Solar System Explorer</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --fg:#e8f1ff; --dim:#8693ad; --acc:#ffb35c; --cool:#6fd3ff; --warn:#ff6b5c; --line:rgba(232,241,255,.13); --panel:rgba(6,10,18,.55); }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#000; color:var(--fg); overflow:hidden; font-family:Inter,system-ui,sans-serif; }
+  #view canvas { display:block; }
+  .hidden { opacity:0 !important; pointer-events:none !important; }
+  .label { font:600 10.5px Rajdhani,sans-serif; letter-spacing:.22em; color:var(--dim); text-transform:uppercase; }
+  .num { font-family:Rajdhani,sans-serif; font-variant-numeric:tabular-nums; }
+  .panel { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 16px; backdrop-filter:blur(6px); }
+  .hud { position:fixed; inset:0; pointer-events:none; transition:opacity .6s; }
+  kbd { font:600 11px Rajdhani,sans-serif; border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--fg); }
+
+  #targets { right:18px; top:18px; width:250px; pointer-events:auto; }
+  #targets .row { display:flex; align-items:center; gap:10px; padding:6px 8px; margin:0 -8px; border-radius:8px; cursor:pointer; font-size:14px; }
+  #targets .row:hover { background:rgba(232,241,255,.06); }
+  #targets .row.sel { background:rgba(255,179,92,.14); color:var(--acc); }
+  #targets .row i { width:9px; height:9px; border-radius:50%; flex:none; }
+  #targets .row kbd { margin-left:-2px; }
+  #targets .row span { margin-left:auto; font:500 12px Rajdhani,sans-serif; color:var(--dim); }
+  #targets .row.sel span { color:var(--acc); }
+
+  #info { left:18px; top:18px; width:330px; }
+  #info h2 { margin:2px 0 6px; font:600 26px Rajdhani,sans-serif; letter-spacing:.08em; }
+  #info p { margin:6px 0 0; font-size:13px; line-height:1.5; color:#c4cee0; }
+  #info .stats { display:grid; grid-template-columns:auto auto; gap:4px 14px; margin-top:10px; font-size:12px; }
+  #info .stats b { font:600 13px Rajdhani,sans-serif; color:var(--fg); text-align:right; }
+  #info .trip { color:var(--acc); }
+
+  #prompt { position:absolute; bottom:110px; left:50%; transform:translateX(-50%); text-align:center; font:600 20px Rajdhani,sans-serif; letter-spacing:.06em; text-shadow:0 2px 10px #000; white-space:nowrap; }
+  #prompt small { display:block; font:400 13px Inter,sans-serif; color:#b6c2d8; letter-spacing:0; margin-top:4px; }
+
+  #flight { bottom:18px; left:50%; transform:translateX(-50%); width:420px; }
+  #flight .top { display:flex; justify-content:space-between; align-items:baseline; }
+  #speed { font:600 28px Rajdhani,sans-serif; }
+  .thr { position:relative; height:8px; border-radius:4px; background:rgba(232,241,255,.08); margin:8px 0 4px; overflow:hidden; }
+  #thrBar { position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg, var(--cool), var(--acc)); }
+  .ends { display:flex; justify-content:space-between; font:600 10px Rajdhani,sans-serif; letter-spacing:.2em; color:var(--dim); }
+
+  #target { position:fixed; left:0; top:0; pointer-events:none; }
+  #target .box { position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border:2px solid var(--acc); transform:rotate(45deg); }
+  #target .txt { position:absolute; left:26px; top:-11px; white-space:nowrap; font:600 13px Rajdhani,sans-serif; letter-spacing:.14em; color:var(--acc); text-shadow:0 1px 6px #000; }
+  #target .txt span { color:var(--fg); margin-left:8px; }
+  #target .arrow { display:none; position:absolute; width:0; height:0; margin:-14px 0 0 -10px; border-left:12px solid transparent; border-right:12px solid transparent; border-bottom:26px solid var(--acc); }
+  #target.edge .box { display:none; } #target.edge .arrow { display:block; } #target.edge .txt { left:-40px; top:22px; }
+
+  #vega { position:fixed; left:18px; bottom:18px; display:flex; align-items:center; gap:10px; z-index:4; font-size:11px; color:var(--dim); }
+  #vega b { display:block; font:600 12px Rajdhani,sans-serif; letter-spacing:.24em; color:var(--cool); }
+  #vega em { display:block; font-style:normal; color:var(--fg); font-size:12px; max-width:420px; }
+  #vegaOrb { width:42px; height:42px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #3a4250, #11151c); border:1px solid rgba(111,211,255,.35); display:grid; place-items:center; cursor:pointer; pointer-events:auto; }
+  #vegaOrb i { width:16px; height:16px; border-radius:50%; border:3px solid var(--cool); box-shadow:0 0 12px var(--cool); transition:transform .3s; }
+  #vegaOrb.think i { animation:spin .8s linear infinite; border-color:var(--cool) transparent var(--cool) transparent; }
+  #vegaOrb.listen i { border-color:var(--warn); box-shadow:0 0 16px var(--warn); transform:scale(1.25); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #chat { position:fixed; left:50%; bottom:150px; transform:translateX(-50%); width:min(640px, 90vw); z-index:7; transition:opacity .3s; }
+  #chatIn { width:100%; padding:14px 18px; font:400 16px Inter,sans-serif; color:var(--fg); background:rgba(6,10,18,.85); border:1px solid rgba(111,211,255,.5); border-radius:12px; outline:none; box-shadow:0 0 30px rgba(111,211,255,.15); }
+  #dialog { left:18px; bottom:76px; width:min(420px, 30vw); border-left:2px solid var(--cool); transition:opacity .5s; }
+  #who { font:600 11px Rajdhani,sans-serif; letter-spacing:.2em; color:var(--cool); }
+  #say { font-size:14.5px; line-height:1.5; margin-top:4px; }
+
+  #warp { position:fixed; inset:0; pointer-events:none; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px;
+          background:radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.65)); transition:opacity .8s; }
+  #warp b { font:600 14px Rajdhani,sans-serif; letter-spacing:.4em; color:var(--cool); margin-top:34vh; }
+  #warp span { font-size:13px; color:#c4cee0; }
+
+  #sInfo { left:18px; top:18px; width:340px; }
+  #sInfo h2 { margin:2px 0 2px; font:600 26px Rajdhani,sans-serif; letter-spacing:.08em; }
+  #sInfo .site { color:var(--acc); font-size:13px; }
+  #sInfo .stats { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin-top:10px; font-size:12.5px; color:#c4cee0; }
+  #sInfo .stats span:nth-child(odd) { color:var(--dim); }
+  #sInfo p { font-size:12.5px; color:var(--cool); margin:10px 0 0; line-height:1.45; }
+  #sHint { bottom:18px; left:50%; transform:translateX(-50%); font-size:12px; color:var(--dim); text-align:center; line-height:1.9; white-space:nowrap; }
+  #sPrompt { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); font:600 18px Rajdhani,sans-serif; letter-spacing:.08em; text-shadow:0 2px 10px #000; }
+
+  #card { position:fixed; inset:0; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; padding:40px; transition:opacity 1s; z-index:10; }
+  #card .big { font:300 44px Rajdhani,sans-serif; letter-spacing:.3em; }
+  #card .mid { font:500 16px Rajdhani,sans-serif; letter-spacing:.3em; color:var(--acc); text-transform:uppercase; }
+  #card p { margin:0; max-width:640px; font:300 18px Inter,sans-serif; line-height:1.6; color:#cfd8e8; }
+
+  #intro { position:fixed; inset:0; display:flex; align-items:center; padding:0 8vw; background:linear-gradient(90deg, rgba(0,0,0,.88), rgba(0,0,0,.3) 60%, transparent); transition:opacity 1s; z-index:5; }
+  #intro h1 { font:300 50px Rajdhani,sans-serif; letter-spacing:.3em; margin:0; }
+  #intro h3 { font:500 14px Rajdhani,sans-serif; letter-spacing:.32em; color:var(--acc); margin:6px 0 22px; }
+  #intro p { color:#b9c3d6; line-height:1.65; font-size:15px; font-weight:300; max-width:520px; }
+  #intro button { margin-top:14px; padding:14px 34px; font:600 14px Rajdhani,sans-serif; letter-spacing:.3em; color:#140c02; background:var(--acc); border:none; border-radius:8px; cursor:pointer; }
+  #intro button:disabled { opacity:.5; }
+  #intro a { margin-left:16px; color:var(--dim); font-size:13px; }
+
+  #connect { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:260px; text-align:center; z-index:6; transition:opacity .5s; pointer-events:auto; }
+  #connect img { width:180px; height:180px; display:block; margin:10px auto; }
+  #connect p { font-size:12px; color:var(--dim); margin:6px 0 0; line-height:1.5; }
+  .padUrl { font:600 13px Rajdhani,sans-serif; color:var(--cool); word-break:break-all; }
+  #padStatus { position:fixed; bottom:20px; right:18px; font:500 12px Inter,sans-serif; color:var(--dim); padding:8px 12px; border:1px solid var(--line); border-radius:20px; background:var(--panel); z-index:4; }
+  #padStatus.on { color:var(--cool); }
+
+  /* VEGA brain button */
+  #brainBtn { display:block; margin-top:4px; pointer-events:auto; cursor:pointer; font:500 11px Inter,sans-serif; color:var(--dim); background:rgba(6,10,18,.6); border:1px solid var(--line); border-radius:12px; padding:4px 10px; }
+  #brainBtn.on { color:#7dffb0; border-color:rgba(125,255,176,.45); cursor:default; }
+  #brainBtn.loading { color:var(--acc); border-color:rgba(255,179,92,.5); }
+  #brainBtn:hover.off { color:var(--fg); border-color:var(--cool); }
+
+  /* list: museum rows */
+  #targets { max-height:calc(100vh - 140px); overflow:auto; }
+  #targets .row.ex { font-size:13px; }
+  #targets .row i.free { border-radius:50%; background:transparent; border:2px solid var(--cool); width:10px; height:10px; }
+  #targets .row i.sq { border-radius:2px; transform:rotate(45deg); width:8px; height:8px; background:var(--acc); }
+
+  /* museum exhibit card: glass, on the right */
+  #exhibit { position:fixed; right:22px; top:50%; transform:translateY(-50%); width:min(390px, 34vw); padding:20px 22px; z-index:4;
+             background:linear-gradient(160deg, rgba(14,22,40,.72), rgba(6,10,18,.55)); border:1px solid rgba(111,211,255,.25); box-shadow:0 0 60px rgba(111,211,255,.08); }
+  #exhibit h2 { margin:6px 0 4px; font:600 28px Rajdhani,sans-serif; letter-spacing:.06em; line-height:1.05; }
+  #exhibit .where { color:var(--acc); font-size:13px; }
+  #exhibit .live { display:grid; grid-template-columns:1fr auto; gap:4px 10px; margin:14px 0; padding:10px 12px; border-radius:8px; background:rgba(111,211,255,.06); font-size:12px; color:var(--dim); }
+  #exhibit .live b { font:600 14px Rajdhani,sans-serif; color:var(--cool); text-align:right; }
+  #exhibit ol { margin:0; padding-left:18px; display:grid; gap:10px; font-size:13.5px; line-height:1.5; color:#d3dcec; }
+  #exhibit li { opacity:0; animation:fadeUp .8s ease forwards; }
+  #exhibit .nav { margin-top:16px; font-size:11.5px; color:var(--dim); }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  #sEx { right:18px; top:18px; width:340px; }
+  #sEx h3 { margin:4px 0 8px; font:600 20px Rajdhani,sans-serif; }
+  #sEx ol { margin:0; padding-left:18px; display:grid; gap:7px; font-size:12.5px; line-height:1.45; color:#d3dcec; }
+
+  /* Ring Run */
+  #race .rpanel { right:18px; top:18px; width:230px; }
+  #rTime { font:600 40px Rajdhani,sans-serif; letter-spacing:.04em; margin:2px 0 6px; }
+  .rrow { display:flex; justify-content:space-between; font-size:13px; color:var(--dim); margin:3px 0; }
+  .rrow b { color:var(--fg); font:600 15px Rajdhani,sans-serif; }
+  .rbar { height:8px; border-radius:4px; background:rgba(232,241,255,.08); overflow:hidden; margin-top:4px; }
+  #rBoost { height:100%; width:100%; background:linear-gradient(90deg, #6fd3ff, #d36bff); transition:width .1s; }
+  #rBoost.on { box-shadow:0 0 14px #d36bff; }
+  #rHint { bottom:18px; left:50%; transform:translateX(-50%); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #raceBig { position:fixed; left:50%; top:38%; transform:translate(-50%,-50%); font:700 120px Rajdhani,sans-serif; color:#fff; letter-spacing:.06em;
+             text-shadow:0 0 30px rgba(111,211,255,.8), 0 0 80px rgba(211,107,255,.5); pointer-events:none; z-index:6; animation:pop .5s ease; }
+  #rToast { position:fixed; left:50%; top:58%; transform:translateX(-50%); font:700 30px Rajdhani,sans-serif; letter-spacing:.12em; text-shadow:0 0 18px currentColor; pointer-events:none; z-index:6; animation:rise .9s ease forwards; }
+  @keyframes rise { from { opacity:1; transform:translate(-50%, 0); } to { opacity:0; transform:translate(-50%, -40px); } }
+  #rSplit { position:fixed; right:22px; top:300px; font:700 26px Rajdhani,sans-serif; padding:6px 14px; border-radius:8px; background:rgba(6,10,18,.6); z-index:5; }
+  #rSplit.faster { color:#5dff9a; } #rSplit.slower { color:#ff6b5c; }
+  #rWrong { position:fixed; left:50%; top:22%; transform:translateX(-50%); padding:10px 18px; border:1px solid var(--warn); border-radius:10px; background:rgba(40,6,4,.6); color:var(--warn); font:600 16px Rajdhani,sans-serif; letter-spacing:.1em; z-index:6; animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.45; } }
+  #rResult { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(380px, 90vw); text-align:center; padding:26px 28px; z-index:8; background:linear-gradient(160deg, rgba(14,22,40,.9), rgba(6,10,18,.85)); border:1px solid rgba(211,107,255,.35); }
+  #rResult .medal { font-size:64px; line-height:1; }
+  #rResult h2 { margin:6px 0 0; font:600 22px Rajdhani,sans-serif; letter-spacing:.3em; }
+  #rResult .rt { font:600 48px Rajdhani,sans-serif; margin:4px 0 12px; }
+  #rResult .rs { display:grid; grid-template-columns:1fr auto; gap:6px 14px; text-align:left; font-size:13px; color:var(--dim); }
+  #rResult .rs b { color:var(--fg); font:600 15px Rajdhani,sans-serif; text-align:right; }
+  #rResult .rk { margin-top:16px; font-size:13px; color:var(--fg); }
+  #rResult .rk small { color:var(--dim); }
+  @keyframes pop { from { transform:translate(-50%,-50%) scale(1.6); opacity:0; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+
+<div id="intro">
+  <div>
+    <h1>SOLAR SYSTEM</h1>
+    <h3>FARHOME · Explorer mode</h3>
+    <p>Every planet is where it really is today. Pick a destination, warp there, and land on the Moon, Mars, Mercury or Venus to walk around in their real gravity.</p>
+    <p style="font-size:13px;color:#8693ad">Space: <kbd>1</kbd>–<kbd>9</kbd> pick target · <kbd>E</kbd> warp / land · arrows steer · <kbd>W</kbd>/<kbd>S</kbd> thrust · hold <kbd>F</kbd> align<br>
+      On foot: <kbd>WASD</kbd> walk · mouse look (click) · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run · <kbd>E</kbd> board ship · <kbd>T</kbd>/<kbd>G</kbd> time of day · <kbd>V</kbd> view</p>
+    <button id="start" disabled>LOADING…</button><a href="/">← back to the story</a>
+  </div>
+</div>
+
+<div id="connect" class="panel hidden">
+  <div class="label">Phone controller</div>
+  <img src="qr.svg" alt="QR code">
+  <div class="padUrl"></div>
+  <p>Same Wi‑Fi. Open in Chrome, <i>Advanced → Proceed</i>, then <b>Connect</b>. Press <kbd>C</kbd> to close.</p>
+</div>
+
+<!-- space HUD -->
+<div id="target" class="hidden"><div class="box"></div><div class="arrow"></div><div class="txt"><b id="tLabel"></b><span id="tDist"></span></div></div>
+<div id="space" class="hud hidden">
+  <div id="info" class="panel"></div>
+  <div id="targets" class="panel"><div class="label" style="margin-bottom:6px">Destinations</div><div id="list"></div></div>
+  <div id="prompt"></div>
+  <div id="flight" class="panel">
+    <div class="top"><span class="label">Speed</span><span id="speed" class="num">0</span></div>
+    <div class="thr"><div id="thrBar"></div></div>
+    <div class="ends"><span>STOP</span><span>THRUST</span><span>FULL</span></div>
+  </div>
+</div>
+<div id="warp" class="hidden"><b>WARP</b><span id="warpTxt"></span></div>
+
+<!-- surface HUD -->
+<div id="surface" class="hud hidden">
+  <div id="sInfo" class="panel"></div>
+  <div id="sPrompt"></div>
+  <div id="sHint" class="panel"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · click + mouse to look · <kbd>V</kbd> first person · <kbd>T</kbd>/<kbd>G</kbd> time of day · <kbd>F</kbd> plant flag · <kbd>E</kbd> board ship<br>Phone: tilt to walk & turn · JUMP · slider up = run · PLANT FLAG / BOARD</div>
+  <div id="sEx" class="panel hidden"></div>
+</div>
+
+<!-- museum exhibit panel -->
+<div id="exhibit" class="panel hidden"></div>
+
+<!-- Ring Run HUD -->
+<div id="race" class="hud hidden">
+  <div class="rpanel panel">
+    <div class="label">Ring Run · Saturn B ring</div>
+    <div id="rTime" class="num">0:00.00</div>
+    <div class="rrow"><span>Gate</span><b id="rGate">1 / 14</b></div>
+    <div class="rrow"><span>Speed</span><b id="rSpeed">0 km/h</b></div>
+    <div class="rrow"><span>Ice hits</span><b id="rHits">clean!</b></div>
+    <div class="rrow"><span>Best</span><b id="rBest">—</b></div>
+    <div class="rrow"><span>Medals</span><b>🥇 &lt;1:20 · 🥈 &lt;1:45</b></div>
+    <div class="label" style="margin-top:8px">Boost</div><div class="rbar"><div id="rBoost"></div></div>
+  </div>
+  <div id="rHint" class="panel">Gas: hold <kbd>W</kbd> / phone slider · Brake: <kbd>S</kbd> · Steer: <kbd>A</kbd><kbd>D</kbd> or ← → / tilt · Climb/dive: ↑ ↓ · Boost: <kbd>Space</kbd> / JUMP · Respawn: <kbd>Q</kbd> · Horn: <kbd>B</kbd> · Quit: <kbd>Esc</kbd><br>Follow the golden line · purple orbs = boost · skim ice = close call · beat your ghost</div>
+</div>
+<div id="raceBig" class="hidden"></div>
+<div id="rToast" class="hidden"></div>
+<div id="rSplit" class="hidden"></div>
+<div id="rWrong" class="hidden">WRONG WAY · press <kbd>Q</kbd> (phone: RESPAWN) to go back to the last gate</div>
+<div id="rResult" class="panel hidden"></div>
+
+<div id="vega"><div id="vegaOrb" title="Talk to VEGA"><i></i></div><div><b>VEGA</b><span><kbd>Enter</kbd> type · hold <kbd>R</kbd> talk</span><button id="brainBtn" class="off">AI brain: OFF</button><em id="chatHint"></em></div></div>
+<div id="chat" class="hidden"><input id="chatIn" placeholder="Ask VEGA anything, or give an order — e.g. “land on Mars”, “why can't we land on Saturn?”" autocomplete="off"></div>
+<div id="dialog" class="panel hidden"><div id="who">VEGA</div><div id="say"></div></div>
+<div id="padStatus">Phone: press C to connect</div>
+<div id="card" class="hidden"></div>
+
+<script type="module" src="js/explore.js"></script>
+</body>
+</html>

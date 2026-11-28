@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FARHOME · Controller test</title>
+<style>
+  body { margin: 0; background: #070b16; color: #dfe9ff; font: 15px/1.5 system-ui, sans-serif; padding: 28px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p { margin: 4px 0 18px; opacity: .75; }
+  .pad { border: 1px solid #2a3a5c; border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; background: #0c1324; }
+  .pad.active { border-color: #6fd3ff; box-shadow: 0 0 18px rgba(111,211,255,.25); }
+  .id { font-weight: 600; } .meta { opacity: .6; font-size: 13px; margin-bottom: 12px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+  .b { width: 54px; height: 50px; border-radius: 10px; background: #18233d; display: grid; place-items: center; align-content: center; font-weight: 700; color: #7f90b5; transition: background .05s; }
+  .b.on { background: #ffb35c; color: #1b1200; }
+  .ax { display: grid; grid-template-columns: 70px 1fr 60px; align-items: center; gap: 10px; margin: 4px 0; font-size: 13px; }
+  .bar { height: 12px; background: #18233d; border-radius: 6px; position: relative; overflow: hidden; }
+  .bar i { position: absolute; top: 0; bottom: 0; background: #6fd3ff; }
+  .bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #3b4b70; }
+  #none { font-size: 18px; padding: 30px; border: 1px dashed #2a3a5c; border-radius: 12px; text-align: center; }
+  a { color: #6fd3ff; }
+</style>
+</head>
+<body>
+<h1>🎮 Controller test</h1>
+<p>Press buttons and move the sticks. Lit squares are buttons Chrome can see. Bars are sticks. Take a screenshot while you press each button if something is wrong. <a href="explore.html">Back to the game</a></p>
+<div id="none">No controller seen yet. Plug it in and <b>press any button</b>.<br><small>If it still doesn't appear, press the <b>ANALOG</b> or <b>MODE</b> button on the controller and try again.</small></div>
+<div id="pads"></div>
+<script>
+const $pads = document.getElementById('pads'), $none = document.getElementById('none');
+let last = new Map(), active = -1;
+// what the game calls each button
+const TWIN = /Vendor: 0810 Product: 0001|Twin USB/i;
+const TN = ['btn 1', 'btn 2', 'btn 3', 'btn 4', 'L1', 'R1', 'L2', 'R2', 'SELECT', 'START', 'L stick', 'R stick'];
+const SN = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3', '↑', '↓', '←', '→', 'HOME'];
+function loop() {
+  requestAnimationFrame(loop);
+  const list = [...(navigator.getGamepads?.() || [])].filter((p) => p && p.connected);
+  $none.style.display = list.length ? 'none' : '';
+  let html = '';
+  for (const p of list) {
+    const sig = p.buttons.map((b) => +b.pressed).join('') + p.axes.map((v) => Math.round(v * 4)).join(',');
+    if (last.has(p.index) && last.get(p.index) !== sig) active = p.index;
+    last.set(p.index, sig);
+    html += `<div class="pad ${p.index === active ? 'active' : ''}">
+      <div class="id">Controller #${p.index + 1}${p.index === active ? ' ← the one you are using' : ''}</div>
+      <div class="meta">${p.id} · layout: ${p.mapping || 'unknown'} · ${p.buttons.length} buttons · ${p.axes.length} axes</div>
+      <div class="btns">${p.buttons.map((b, i) => `<div class="b ${b.pressed || b.value > 0.5 ? 'on' : ''}" title="${(TWIN.test(p.id) ? TN : SN)[i] || ''}">${i}<small style="font-size:9px;font-weight:500">${(TWIN.test(p.id) ? TN : SN)[i] || ''}</small></div>`).join('')}</div>
+      ${p.axes.map((v, i) => { const l = v < 0 ? 50 + v * 50 : 50, w = Math.abs(v) * 50; return `<div class="ax"><span>axis ${i}</span><div class="bar"><i style="left:${l}%;width:${w}%"></i></div><span>${v.toFixed(2)}</span></div>`; }).join('')}
+    </div>`;
+  }
+  $pads.innerHTML = html;
+}
+loop();
+</script>
+</body>
+</html>

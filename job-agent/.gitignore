@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+settings.json
+secrets/
+data/
+profiles/
+reports/
+*.db
+*.sqlite*
+.preview-data/
+
+settings.json
+.claude/
+

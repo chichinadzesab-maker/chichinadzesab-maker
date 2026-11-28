@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05070c">
+<title>FARHOME Controller</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#05070c; --fg:#e8f1ff; --dim:#7c8aa5; --acc:#ffb35c; --cool:#6fd3ff; --warn:#ff6b5c; --line:rgba(232,241,255,.14); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; touch-action:none; }
+  #app { position:fixed; inset:0; display:grid; grid-template-columns:110px 1fr 150px; gap:14px; padding:12px 16px; }
+
+  /* thrust */
+  #throttle { position:relative; border:1px solid var(--line); border-radius:18px; background:rgba(232,241,255,.03); overflow:hidden; }
+  #thFill { position:absolute; left:0; right:0; bottom:0; height:0; background:linear-gradient(to top, rgba(255,179,92,.55), rgba(255,120,60,.2)); }
+  #thKnob { position:absolute; left:8px; right:8px; height:12px; border-radius:6px; background:var(--acc); box-shadow:0 0 18px var(--acc); transform:translateY(50%); bottom:0; }
+  .end { position:absolute; left:0; right:0; text-align:center; font:700 12px system-ui; letter-spacing:.16em; color:var(--dim); }
+  .end.top { top:10px; } .end.bot { bottom:10px; }
+  #thVal { position:absolute; top:50%; left:0; right:0; text-align:center; font:700 20px system-ui; transform:translateY(-50%); text-shadow:0 1px 6px #000; }
+
+  /* centre */
+  #center { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-width:0; }
+  #bar { display:flex; gap:8px; width:100%; justify-content:center; }
+  #bar button { flex:none; min-height:34px; padding:0 12px; font-size:11px; border-radius:10px; }
+  #status { font-size:11px; letter-spacing:.12em; color:var(--dim); }
+  #status.ok { color:var(--cool); }
+  #att { position:relative; width:min(40vh,46vw); aspect-ratio:1; border-radius:50%; border:1px solid var(--line); background:radial-gradient(circle, rgba(111,211,255,.08), transparent 70%); }
+  #att::before, #att::after { content:""; position:absolute; background:var(--line); }
+  #att::before { left:50%; top:8%; bottom:8%; width:1px; } #att::after { top:50%; left:8%; right:8%; height:1px; }
+  #att span { position:absolute; font:600 9px system-ui; letter-spacing:.14em; color:var(--dim); }
+  #dot { position:absolute; width:24px; height:24px; margin:-12px 0 0 -12px; left:50%; top:50%; border-radius:50%; background:var(--cool); box-shadow:0 0 20px var(--cool); }
+  #speed { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
+  #obj { font-size:12px; color:var(--dim); text-align:center; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  /* buttons */
+  #right { display:flex; flex-direction:column; gap:10px; }
+  button { min-height:44px; border-radius:16px; border:1px solid var(--line); background:rgba(232,241,255,.05); color:var(--fg); font:700 13px system-ui; letter-spacing:.1em; }
+  button:active, button.held { background:rgba(111,211,255,.25); border-color:var(--cool); }
+  button.on { border-color:var(--acc); color:var(--acc); }
+  #align { flex:2; border-color:rgba(111,211,255,.5); color:var(--cool); }
+  #align small { display:block; font-size:9px; font-weight:500; color:var(--dim); margin-top:4px; letter-spacing:.06em; }
+  #act { flex:1.3; border-color:rgba(255,179,92,.6); color:var(--acc); }
+  #act:disabled { opacity:.35; }
+  #stop { flex:1; border-color:rgba(255,107,92,.5); color:var(--warn); }
+  #view { flex:1; }
+
+  #start { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px;
+           background:radial-gradient(ellipse at center, #0e1a2e, var(--bg)); z-index:5; }
+  #start h1 { margin:0; font-size:28px; letter-spacing:.3em; font-weight:300; }
+  #start p { margin:0; color:var(--dim); max-width:380px; line-height:1.5; font-size:15px; }
+  #go { min-height:0; padding:16px 34px; font-size:15px; background:var(--acc); color:#140c02; border:none; }
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>FARHOME</h1>
+  <p>Hold the phone sideways, like a game controller.<br><b>Tilt</b> to steer · <b>left bar</b> = thrust · hold <b>ALIGN</b> to aim at the target.</p>
+  <button id="go">CONNECT</button>
+</div>
+
+<div id="app">
+  <div id="throttle"><div id="thFill"></div><div id="thKnob"></div><div class="end top">FULL</div><div class="end bot">STOP</div><div id="thVal">0%</div></div>
+  <div id="center">
+    <div id="bar"><button id="calib">CENTER TILT</button><button id="inv">INVERT ↕</button><button id="ok">NEXT ▸</button><button id="ask">🎤 ASK VEGA</button></div>
+    <div id="status">CONNECTING…</div>
+    <div id="att"><div id="dot"></div></div>
+    <div id="speed">—</div>
+    <div id="obj"></div>
+  </div>
+  <div id="right">
+    <button id="align"><span id="alignLbl">ALIGN</span><small id="alignSub">hold to aim at target</small></button>
+    <button id="act" disabled>ACTION</button>
+    <button id="stop">STOP</button>
+    <button id="view">VIEW</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const state = { pitch: 0, roll: 0, throttle: 0, align: false, invert: store.get('invertY2') === '1' };
+let base = null, raw = { pitch: 0, roll: 0 }, hasMotion = false, ws;
+$('inv').classList.toggle('on', state.invert);
+
+// ---------- connection ----------
+function connect() {
+  ws = new WebSocket(`wss://${location.host}/ws?role=pad`);
+  ws.onopen = () => { $('status').textContent = 'CONNECTED'; $('status').className = 'ok'; };
+  ws.onclose = () => { $('status').textContent = 'RECONNECTING…'; $('status').className = ''; setTimeout(connect, 1000); };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === 'hud') { $('speed').textContent = m.v; $('obj').textContent = m.obj || ''; }
+    if (m.t === 'buzz' && navigator.vibrate) navigator.vibrate(m.ms || 60);
+    if (m.t === 'reset') setThrottle(0);
+    if (m.t === 'calibrate') { base = { pitch: raw.pitch, roll: raw.roll }; }
+    if (m.t === 'mode') {
+      if (m.align) { $('alignLbl').textContent = m.align[0]; $('alignSub').textContent = m.align[1]; }
+      $('act').textContent = m.act || 'ACTION'; $('act').disabled = !m.act;
+      if (m.ok) $('ok').textContent = m.ok;
+      if (m.thr) document.querySelector('.end.top').textContent = m.thr;
+    }
+  };
+}
+const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+
+// ---------- tilt: gravity vector -> pitch / roll (works in either landscape direction) ----------
+const screenAngle = () => (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+window.addEventListener('devicemotion', (e) => {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x == null) return;
+  hasMotion = true;
+  const a = screenAngle() * Math.PI / 180;
+  const sx = g.x * Math.cos(a) - g.y * Math.sin(a);
+  const sy = g.x * Math.sin(a) + g.y * Math.cos(a);
+  const p = Math.atan2(sy, g.z) * 180 / Math.PI;
+  const r = Math.atan2(sx, Math.hypot(sy, g.z)) * 180 / Math.PI;
+  raw.pitch += (p - raw.pitch) * 0.35;
+  raw.roll += (r - raw.roll) * 0.35;
+  if (!base) base = { pitch: raw.pitch, roll: raw.roll };
+});
+// dead zone + gentle curve: small wobbles do nothing, big tilts turn hard
+const shape = (v) => { const d = 0.08, s = Math.sign(v); v = Math.max(0, Math.abs(v) - d) / (1 - d); return s * Math.min(1, v) ** 1.5; };
+
+// joystick fallback when there's no tilt sensor
+let stick = null;
+$('att').addEventListener('pointerdown', (e) => { if (!hasMotion) { stick = e.pointerId; moveStick(e); } });
+addEventListener('pointermove', (e) => { if (e.pointerId === stick) moveStick(e); });
+addEventListener('pointerup', (e) => { if (e.pointerId === stick) { stick = null; raw.pitch = raw.roll = 0; } });
+function moveStick(e) {
+  const r = $('att').getBoundingClientRect();
+  // joystick: right = turn right, up = nose up (signs pre-flipped to match tilt mapping below)
+  raw.roll = -((e.clientX - r.left) / r.width * 2 - 1) * 35;
+  raw.pitch = -((e.clientY - r.top) / r.height * 2 - 1) * 30;
+  base = { pitch: 0, roll: 0 };
+}
+
+// ---------- thrust slider ----------
+let thId = null;
+$('throttle').addEventListener('pointerdown', (e) => { thId = e.pointerId; dragTh(e); });
+addEventListener('pointermove', (e) => { if (e.pointerId === thId) dragTh(e); });
+addEventListener('pointerup', (e) => { if (e.pointerId === thId) thId = null; });
+function dragTh(e) { const r = $('throttle').getBoundingClientRect(); setThrottle(1 - (e.clientY - r.top) / r.height); }
+function setThrottle(v) {
+  state.throttle = Math.min(1, Math.max(0, v));
+  const pct = Math.round(state.throttle * 100);
+  $('thFill').style.height = pct + '%'; $('thKnob').style.bottom = pct + '%';
+  $('thVal').textContent = pct === 0 ? 'STOP' : pct + '%';
+}
+setThrottle(0);
+
+// ---------- buttons ----------
+const hold = (el, on) => {
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); on(true); el.classList.add('held'); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { on(false); el.classList.remove('held'); });
+};
+hold($('align'), (v) => { state.align = v; });
+$('stop').onclick = () => { setThrottle(0); navigator.vibrate && navigator.vibrate(40); };
+$('view').onclick = () => send({ t: 'btn', b: 'view' });
+$('ok').onclick = () => send({ t: 'btn', b: 'ok' });
+$('act').onclick = () => { send({ t: 'btn', b: 'act' }); navigator.vibrate && navigator.vibrate(30); };
+// ask VEGA by voice: the phone listens, the laptop answers
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+$('ask').onclick = () => {
+  if (!SR) { $('obj').textContent = 'Voice input is not supported in this browser'; return; }
+  const rec = new SR(); rec.lang = 'en-US';
+  $('ask').classList.add('held'); $('obj').textContent = 'Listening…';
+  rec.onresult = (e) => { const text = e.results[0][0].transcript; $('obj').textContent = `“${text}”`; send({ t: 'ask', text }); };
+  rec.onend = () => $('ask').classList.remove('held');
+  rec.onerror = () => { $('obj').textContent = 'Could not hear you — try again'; };
+  rec.start();
+};
+$('calib').onclick = () => { base = { pitch: raw.pitch, roll: raw.roll }; navigator.vibrate && navigator.vibrate(30); };
+$('inv').onclick = () => { state.invert = !state.invert; store.set('invertY2', state.invert ? '1' : '0'); $('inv').classList.toggle('on', state.invert); };
+
+// ---------- send 30x per second ----------
+// Signs are flipped from the raw sensor so tilting LEFT turns LEFT (fixed after the first playtest).
+// If up/down feels backwards, the INVERT button flips it and remembers your choice.
+setInterval(() => {
+  const b = base || raw;
+  state.roll = -shape((raw.roll - b.roll) / 30);
+  state.pitch = shape((raw.pitch - b.pitch) / 25) * (state.invert ? -1 : 1); // tilt forward = nose down
+  $('dot').style.left = (50 + state.roll * 42) + '%';
+  $('dot').style.top = (50 - state.pitch * 42) + '%';
+  send({ t: 'in', p: +state.pitch.toFixed(3), r: +state.roll.toFixed(3), th: +state.throttle.toFixed(3), al: state.align });
+}, 33);
+
+// ---------- start ----------
+$('go').onclick = async () => {
+  try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch {}
+  try { await document.documentElement.requestFullscreen(); } catch {}
+  try { await screen.orientation.lock('landscape'); } catch {}
+  try { await navigator.wakeLock.request('screen'); } catch {}
+  $('start').style.display = 'none';
+  connect();
+  setTimeout(() => { if (!hasMotion) $('obj').textContent = 'No tilt sensor — drag inside the circle to steer'; }, 1500);
+};
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible') { try { await navigator.wakeLock.request('screen'); } catch {} } });
+</script>
+</body>
+</html>

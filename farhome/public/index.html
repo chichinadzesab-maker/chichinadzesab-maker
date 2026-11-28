@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FARHOME</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --fg:#e8f1ff; --dim:#8693ad; --acc:#ffb35c; --cool:#6fd3ff; --warn:#ff6b5c; --line:rgba(232,241,255,.13); --panel:rgba(6,10,18,.5); }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#000; color:var(--fg); overflow:hidden; font-family:Inter,system-ui,sans-serif; }
+  #view canvas { display:block; }
+  .hidden { opacity:0 !important; pointer-events:none !important; }
+  .label { font:600 10.5px Rajdhani,sans-serif; letter-spacing:.22em; color:var(--dim); text-transform:uppercase; }
+  .num { font-family:Rajdhani,sans-serif; font-variant-numeric:tabular-nums; }
+  .panel { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 16px; backdrop-filter:blur(6px); }
+
+  #hud { position:fixed; inset:0; pointer-events:none; transition:opacity .8s; }
+
+  /* objective (top centre) */
+  #obj { position:absolute; top:18px; left:50%; transform:translateX(-50%); text-align:center; width:min(640px, 70vw); }
+  #chapter { font:600 12px Rajdhani,sans-serif; letter-spacing:.32em; color:var(--acc); text-transform:uppercase; }
+  #objText { font:600 26px Rajdhani,sans-serif; letter-spacing:.04em; margin-top:4px; text-shadow:0 2px 12px #000; }
+  #objHint { font-size:13px; color:#b6c2d8; margin-top:4px; text-shadow:0 1px 8px #000; }
+  #objHint.flash { color:var(--acc); animation:blink 1s ease 3; }
+  @keyframes blink { 50% { opacity:.3; } }
+
+  /* crosshair */
+  #cross { position:absolute; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border:1px solid rgba(232,241,255,.35); border-radius:50%; }
+  #cross::after { content:""; position:absolute; left:50%; top:50%; width:3px; height:3px; margin:-1.5px; background:rgba(232,241,255,.7); border-radius:50%; }
+
+  /* target marker */
+  #target { position:fixed; left:0; top:0; pointer-events:none; }
+  #target .box { position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border:2px solid var(--acc); transform:rotate(45deg); box-shadow:0 0 14px rgba(255,179,92,.5); }
+  #target .txt { position:absolute; left:28px; top:-12px; white-space:nowrap; font:600 13px Rajdhani,sans-serif; letter-spacing:.14em; color:var(--acc); text-shadow:0 1px 6px #000; }
+  #target .txt span { color:var(--fg); margin-left:8px; letter-spacing:.04em; }
+  #target.edge .box { border:none; box-shadow:none; width:0; height:0; margin:0; transform:none; }
+  #target .arrow { display:none; position:absolute; width:0; height:0; margin:-14px 0 0 -10px; border-left:12px solid transparent; border-right:12px solid transparent; border-bottom:26px solid var(--acc); filter:drop-shadow(0 0 8px var(--acc)); }
+  #target.edge .arrow { display:block; }
+  #target.edge .txt { left:-40px; top:22px; }
+
+  /* time panel (top right) */
+  #time { top:18px; right:18px; width:230px; display:grid; gap:8px; }
+  #time .row { display:flex; justify-content:space-between; align-items:baseline; }
+  #years { font:600 22px Rajdhani,sans-serif; color:var(--acc); }
+  #theo { font:600 22px Rajdhani,sans-serif; }
+  #years.pulse, #theo.pulse { animation:pulse .6s ease; }
+  @keyframes pulse { 30% { color:#fff; text-shadow:0 0 14px var(--acc); } }
+
+  /* flight (bottom centre) */
+  #flight { bottom:18px; left:50%; transform:translateX(-50%); width:440px; }
+  #flight .top { display:flex; justify-content:space-between; align-items:baseline; }
+  #speed { font:600 30px Rajdhani,sans-serif; }
+  .thr { position:relative; height:10px; border-radius:5px; background:rgba(232,241,255,.08); margin:8px 0 4px; overflow:hidden; }
+  #thrBar { position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg, var(--cool), var(--acc)); box-shadow:0 0 10px var(--acc); }
+  #thrSet { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; left:0; }
+  #flight .ends { display:flex; justify-content:space-between; font:600 10px Rajdhani,sans-serif; letter-spacing:.2em; color:var(--dim); }
+
+  /* dialogue (bottom left) */
+  #dialog { left:18px; bottom:18px; width:min(420px, 30vw); border-left:2px solid var(--cool); transition:opacity .5s, transform .5s; }
+  #dialog.theo { border-left-color:var(--acc); }
+  #who { font:600 11px Rajdhani,sans-serif; letter-spacing:.2em; color:var(--cool); text-transform:uppercase; }
+  #dialog.theo #who { color:var(--acc); }
+  #say { font-size:15px; line-height:1.5; margin-top:4px; }
+  #dialog.hidden { transform:translateY(10px); }
+
+  #zone { position:absolute; top:130px; left:50%; transform:translateX(-50%); padding:8px 16px; border:1px solid var(--warn); color:var(--warn); border-radius:8px;
+          font:600 13px Rajdhani,sans-serif; letter-spacing:.16em; background:rgba(40,6,4,.5); animation:blink 1.2s infinite; transition:opacity .4s; }
+  #alert { position:absolute; top:46%; left:50%; transform:translateX(-50%); color:var(--warn); font:600 16px Rajdhani,sans-serif; letter-spacing:.2em; transition:opacity .4s; text-shadow:0 0 10px #000; }
+
+  #padStatus { position:absolute; bottom:22px; right:18px; font:500 12px Inter,sans-serif; color:var(--dim); padding:8px 12px; border:1px solid var(--line); border-radius:20px; background:var(--panel); }
+  #padStatus.on { color:var(--cool); border-color:rgba(111,211,255,.4); }
+  #keys { position:absolute; bottom:62px; right:18px; font-size:11px; color:var(--dim); text-align:right; line-height:1.8; }
+  kbd { font:600 11px Rajdhani,sans-serif; border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--fg); }
+
+  /* story cards */
+  #card { position:fixed; inset:0; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; padding:40px;
+          transition:opacity 1.2s; z-index:10; cursor:pointer; }
+  #card.white { background:#fff; }
+  #card p { margin:0; max-width:680px; font:300 22px Inter,sans-serif; line-height:1.55; color:#d9e2f2; opacity:0; transform:translateY(8px); transition:opacity 1.2s, transform 1.2s; }
+  #card p.on { opacity:1; transform:none; }
+  #card p.big { font:300 46px Rajdhani,sans-serif; letter-spacing:.3em; color:#fff; }
+  #card p.small { font-size:15px; color:var(--dim); }
+  #card p.quote { font-style:italic; color:#ffe2bd; }
+  #card .skip { position:absolute; bottom:24px; right:30px; font-size:12px; color:#56607a; }
+  #card button { margin-top:10px; padding:14px 30px; font:600 14px Rajdhani,sans-serif; letter-spacing:.3em; color:#140c02; background:var(--acc); border:none; border-radius:8px; cursor:pointer; }
+
+  /* intro */
+  #intro { position:fixed; inset:0; display:flex; align-items:center; padding:0 8vw; background:linear-gradient(90deg, rgba(0,0,0,.88), rgba(0,0,0,.35) 55%, transparent); transition:opacity 1.2s; z-index:5; }
+  #intro .box { max-width:520px; }
+  #intro h1 { font:300 64px Rajdhani,sans-serif; letter-spacing:.42em; margin:0; }
+  #intro h3 { font:500 15px Rajdhani,sans-serif; letter-spacing:.32em; color:var(--acc); margin:6px 0 24px; text-transform:uppercase; }
+  #intro p { color:#b9c3d6; line-height:1.65; font-size:15px; font-weight:300; }
+  #begin { margin-top:16px; padding:14px 34px; font:600 14px Rajdhani,sans-serif; letter-spacing:.3em; color:#140c02; background:var(--acc); border:none; border-radius:8px; cursor:pointer; }
+  #begin:disabled { opacity:.5; cursor:wait; }
+  #explore { display:inline-block; margin:16px 0 0 14px; padding:13px 22px; font:600 13px Rajdhani,sans-serif; letter-spacing:.24em; color:var(--cool); border:1px solid rgba(111,211,255,.45); border-radius:8px; text-decoration:none; }
+  #explore:hover { background:rgba(111,211,255,.1); }
+  .how { margin-top:24px; display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:13px; color:#b9c3d6; }
+  .how b { font:600 12px Rajdhani,sans-serif; letter-spacing:.14em; color:var(--acc); }
+  .credits { position:fixed; bottom:14px; left:8vw; font-size:11px; color:#5b667c; }
+
+  #connect { position:fixed; right:22px; top:50%; transform:translateY(-50%); width:260px; text-align:center; transition:opacity .5s; z-index:6; }
+  #connect img { width:180px; height:180px; display:block; margin:10px auto; }
+  #connect p { font-size:12px; color:var(--dim); line-height:1.5; margin:6px 0 0; }
+  .padUrl { font:600 13px Rajdhani,sans-serif; color:var(--cool); word-break:break-all; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+
+<div id="intro">
+  <div class="box">
+    <h1>FARHOME</h1>
+    <h3>An interstellar journey</h3>
+    <p>Earth is running out of air. Beside Saturn, a door to another galaxy has opened. You fly the <b>Ardent</b> through it to find humanity a new home.</p>
+    <p>Out there, time bends. Every risk you take costs years back on Earth, where your son Theo is waiting.</p>
+    <button id="begin" disabled>LOADING…</button>
+    <a id="explore" href="explore.html">EXPLORE THE SOLAR SYSTEM ▸</a>
+    <div class="how">
+      <b>STEER</b><span>Tilt the phone — or arrow keys</span>
+      <b>THRUST</b><span>Phone: left slider up = faster · Keys: W / S</span>
+      <b>STOP</b><span>Phone: STOP button · Key: Space</span>
+      <b>ALIGN</b><span>Hold to turn toward the target automatically · Key: F</span>
+    </div>
+  </div>
+  <div class="credits">Real sky: HYG star catalog (CC BY-SA 4.0) · Earth, Moon, Sun, Saturn textures: Solar System Scope (CC BY 4.0), based on NASA imagery · Real positions computed live</div>
+</div>
+
+<div id="connect" class="panel">
+  <div class="label">Phone controller</div>
+  <img src="qr.svg" alt="QR code to open the controller">
+  <div class="padUrl"></div>
+  <p>Same Wi‑Fi as this laptop. Open in Chrome, tap <i>Advanced → Proceed</i>, then <b>Connect</b>.</p>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="cross"></div>
+  <div id="target" class="hidden"><div class="box"></div><div class="arrow"></div><div class="txt"><b id="tLabel"></b><span id="tDist"></span></div></div>
+  <div id="obj">
+    <div id="chapter"></div>
+    <div id="objText"></div>
+    <div id="objHint"></div>
+  </div>
+  <div id="zone" class="hidden"></div>
+  <div id="alert" class="hidden"></div>
+  <div id="time" class="panel">
+    <div class="row"><span class="label">Earth time since launch</span></div>
+    <div id="years" class="num">0 days</div>
+    <div class="row"><span class="label">Theo's age</span><span id="theo" class="num">10</span></div>
+    <div class="row"><span class="label">Your time</span><span id="shipTime" class="num">00:00</span></div>
+  </div>
+  <div id="flight" class="panel">
+    <div class="top"><span class="label">Speed</span><span id="speed" class="num">0</span></div>
+    <div class="thr"><div id="thrBar"></div><div id="thrSet"></div></div>
+    <div class="ends"><span>STOP</span><span>THRUST</span><span>FULL</span></div>
+  </div>
+  <div id="dialog" class="panel hidden"><div id="who"></div><div id="say"></div></div>
+  <div id="keys"><kbd>V</kbd> camera · <kbd>C</kbd> phone · <kbd>H</kbd> hide HUD · <kbd>M</kbd> music · <kbd>N</kbd> voices</div>
+  <div id="padStatus">Phone: press C to connect</div>
+</div>
+
+<div id="card" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

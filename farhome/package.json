@@ -1,0 +1,21 @@
+{
+  "name": "farhome",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An interstellar journey game. Phone = flight controller.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.9.0",
+    "@mlc-ai/web-llm": "^0.2.89",
+    "mespeak": "^2.0.2",
+    "qrcode": "^1.5.4",
+    "three": "^0.187.0",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
